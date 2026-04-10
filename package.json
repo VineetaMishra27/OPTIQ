@@ -1,0 +1,15 @@
+{
+  "name": "optiq",
+  "version": "5.0.0",
+  "description": "OPTIQ — Real-time NSE Options Terminal. Live NIFTY & BANKNIFTY prices, option chain with persistent OI, Black-Scholes Greeks, position tracker, P&L builder, IV calculator, alerts.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["nifty", "banknifty", "options", "NSE", "trading", "india", "black-scholes", "greeks"],
+  "author": "OPTIQ",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPTIQ — NSE Options Terminal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2303070a' rx='4'/><text x='3' y='24' font-size='18' fill='%2300e5ff' font-family='monospace' font-weight='bold'>OQ</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ── TOKENS ── */
+:root{
+  --bg:#03070a;--bg1:#060e12;--bg2:#0a1a20;--bg3:#0f2530;
+  --accent:#00e5ff;--green:#00e58a;--red:#ff3d5a;
+  --amber:#ffcc00;--purple:#b57bee;--pink:#ff6eb4;
+  --muted:#2a4a5a;--text:#c0d8e0;--text2:#5a8a9a;--border:#0f2a35;
+  --mono:'JetBrains Mono',monospace;--sans:'Syne',sans-serif;
+  --tbh:54px;--sbw:272px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,229,255,.009) 2px,rgba(0,229,255,.009) 4px)}
+
+/* ── VOL BANNER ── */
+#vol-banner{display:none;position:sticky;top:0;z-index:700;background:rgba(255,61,90,.14);border-bottom:1px solid var(--red);
+  padding:8px 16px;font-size:11px;font-weight:500;letter-spacing:.1em;color:var(--red);align-items:center;justify-content:space-between}
+#vol-banner.show{display:flex;animation:bpulse 2s infinite}
+@keyframes bpulse{0%,100%{opacity:1}50%{opacity:.5}}
+#vol-banner button{background:none;border:none;color:var(--red);cursor:pointer;font-size:18px}
+
+/* ── TOPBAR ── */
+#topbar{position:sticky;top:0;z-index:500;height:var(--tbh);background:rgba(3,7,10,.97);
+  border-bottom:1px solid var(--border);backdrop-filter:blur(10px);
+  display:flex;align-items:stretch;padding:0 14px;overflow-x:auto}
+#topbar.fu{animation:fup .7s ease}
+#topbar.fd{animation:fdn .7s ease}
+@keyframes fup{0%,100%{background:rgba(3,7,10,.97)}45%{background:rgba(0,229,138,.16)}}
+@keyframes fdn{0%,100%{background:rgba(3,7,10,.97)}45%{background:rgba(255,61,90,.16)}}
+.brand{display:flex;align-items:center;gap:10px;padding-right:16px;border-right:1px solid var(--border);margin-right:12px;flex-shrink:0}
+.brand .logo{font-family:var(--sans);font-weight:800;font-size:18px;color:var(--accent);letter-spacing:.04em}
+.brand .ver{font-size:8px;color:var(--text2);letter-spacing:.18em;margin-top:-2px}
+.tbs{display:flex;flex-direction:column;justify-content:center;padding:0 11px;border-right:1px solid var(--border);flex-shrink:0}
+.tbs .l{font-size:8px;color:var(--text2);letter-spacing:.12em;margin-bottom:2px;text-transform:uppercase}
+.tbs .v{font-size:14px;font-weight:500}
+#tp{font-size:22px;font-weight:700}
+.v.up{color:var(--green)!important}.v.dn{color:var(--red)!important}
+.tbr{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* symbol switcher */
+.sym-switch{display:flex;gap:3px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:3px}
+.sym-btn{padding:4px 10px;border:none;border-radius:3px;font-family:var(--mono);font-size:10px;font-weight:500;cursor:pointer;
+  background:transparent;color:var(--text2);letter-spacing:.06em;transition:all .15s}
+.sym-btn.on{background:var(--accent);color:var(--bg)}
+
+/* dots + controls */
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--green);animation:dp 2s infinite}
+.dot.fetching{background:var(--amber);animation:db .6s infinite}
+.dot.error{background:var(--red)}
+@keyframes dp{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes db{0%,100%{opacity:1}50%{opacity:0}}
+#stxt{font-size:10px;color:var(--text2);letter-spacing:.06em}
+#nxt{font-size:10px;color:var(--accent);padding:3px 8px;border:1px solid var(--accent);border-radius:3px;min-width:82px;text-align:center}
+.btn{background:var(--bg2);border:1px solid var(--accent);color:var(--accent);font-size:10px;font-family:var(--mono);
+  padding:5px 11px;cursor:pointer;border-radius:3px;letter-spacing:.08em;transition:all .18s;white-space:nowrap}
+.btn:hover{background:var(--accent);color:var(--bg)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.am{border-color:var(--amber);color:var(--amber)}.btn.am:hover{background:var(--amber);color:var(--bg)}.btn.am.on{background:rgba(255,204,0,.12)}
+.btn.gr{border-color:var(--green);color:var(--green)}.btn.gr:hover{background:var(--green);color:var(--bg)}
+.btn.red{border-color:var(--red);color:var(--red)}.btn.red:hover{background:var(--red);color:#fff}
+.btn.pu{border-color:var(--purple);color:var(--purple)}.btn.pu:hover{background:var(--purple);color:#fff}
+
+/* ── LAYOUT ── */
+.page{display:grid;grid-template-columns:var(--sbw) 1fr;min-height:calc(100vh - var(--tbh))}
+.sb{background:var(--bg1);border-right:1px solid var(--border);padding:14px 12px;
+  position:sticky;top:var(--tbh);height:calc(100vh - var(--tbh));overflow-y:auto}
+.ct{padding:16px;overflow-x:hidden}
+
+/* ── SIDEBAR ── */
+.sbs{margin-bottom:20px}
+.sbt{font-size:9px;letter-spacing:.15em;color:var(--text2);text-transform:uppercase;
+  margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border)}
+.sbr{display:flex;justify-content:space-between;align-items:baseline;
+  padding:4px 0;border-bottom:1px solid rgba(15,42,53,.5);font-size:12px}
+.sbr:last-child{border-bottom:none}
+.sbr .l{color:var(--text2);font-size:11px}.sbr .v{font-family:var(--mono);font-weight:500}
+.sbc{margin-bottom:9px}
+.sbc label{font-size:10px;color:var(--text2);display:block;margin-bottom:3px;letter-spacing:.05em}
+.sbc input[type=range]{width:100%;accent-color:var(--accent)}
+.val{color:var(--accent);font-weight:500}
+
+/* ── SECTIONS ── */
+.sl{font-size:9px;letter-spacing:.14em;color:var(--text2);text-transform:uppercase;
+  margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.sl::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── METRIC CARDS ── */
+.mg{display:grid;gap:8px;margin-bottom:16px}
+.mg5{grid-template-columns:repeat(5,1fr)}.mg4{grid-template-columns:repeat(4,1fr)}
+.mg3{grid-template-columns:repeat(3,1fr)}.mg2{grid-template-columns:repeat(2,1fr)}
+.mc{background:var(--bg1);border:1px solid var(--border);border-radius:4px;padding:10px 12px;transition:border-color .2s}
+.mc:hover{border-color:var(--muted)}
+.mc .l{font-size:9px;color:var(--text2);letter-spacing:.1em;margin-bottom:4px}
+.mc .v{font-size:17px;font-weight:700}.mc .s{font-size:10px;color:var(--text2);margin-top:2px}
+
+/* ── PANELS ── */
+.panel{background:var(--bg1);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;
+  background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px}
+.pt{font-size:10px;color:var(--accent);letter-spacing:.1em}
+
+/* ── CHART ── */
+#cw{height:380px;position:relative}
+#cl{display:flex;align-items:center;justify-content:center;height:380px;color:var(--muted);font-size:11px;letter-spacing:.1em;gap:10px}
+#cc{width:100%;height:100%;display:none}
+.sp{width:14px;height:14px;border:1.5px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap}
+.tbtab{padding:5px 14px;border:.5px solid var(--border);border-radius:3px;font-size:11px;font-weight:500;
+  cursor:pointer;background:transparent;color:var(--text2);font-family:var(--mono);letter-spacing:.06em;transition:all .15s}
+.tbtab.on{background:var(--bg2);color:var(--accent);border-color:var(--accent)}
+.tbtab:hover:not(.on){background:var(--bg2);color:var(--text)}
+.tabp{display:none}.tabp.on{display:block}
+
+/* ── OPTION CHAIN ── */
+.chain-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ct-table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:960px}
+.ct-table th{background:var(--bg3);color:var(--text2);font-size:9px;letter-spacing:.1em;
+  font-weight:500;padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+.ct-table th.c{text-align:center}
+.ct-table td{padding:4px 8px;text-align:right;border-bottom:1px solid rgba(15,42,53,.4);font-family:var(--mono)}
+.ct-table td.c{text-align:center}
+.ct-table tr:hover td{background:rgba(0,229,255,.04)}
+.ct-table tr.atm td{background:rgba(0,229,255,.08)}
+.ct-table tr.atm .sk{color:var(--accent);font-weight:700}
+.ce{color:var(--green)}.pe{color:var(--red)}
+.chg-up{color:var(--green);font-size:10px}.chg-dn{color:var(--red);font-size:10px}
+.expbtn{background:var(--bg3);border:1px solid #1D9E75;color:#1D9E75;font-size:10px;
+  font-family:var(--mono);padding:4px 11px;cursor:pointer;border-radius:3px;letter-spacing:.06em;transition:all .18s}
+.expbtn:hover{background:#1D9E75;color:var(--bg)}
+.nse-badge{background:rgba(0,229,138,.12);border:1px solid rgba(0,229,138,.3);color:var(--green);font-size:9px;padding:2px 7px;border-radius:3px;letter-spacing:.08em}
+.bs-badge{background:rgba(0,229,255,.10);border:1px solid rgba(0,229,255,.25);color:var(--accent);font-size:9px;padding:2px 7px;border-radius:3px;letter-spacing:.08em}
+.stale-badge{background:rgba(255,204,0,.12);border:1px solid rgba(255,204,0,.3);color:var(--amber);font-size:9px;padding:2px 7px;border-radius:3px;letter-spacing:.08em}
+
+/* ── POSITION TRACKER ── */
+.pos-header{display:grid;grid-template-columns:1fr 1fr 80px 80px 80px 90px 90px 80px 50px;
+  gap:6px;padding:6px 10px;background:var(--bg3);border-radius:3px;
+  font-size:9px;color:var(--text2);letter-spacing:.08em;margin-bottom:6px}
+.pos-row{display:grid;grid-template-columns:1fr 1fr 80px 80px 80px 90px 90px 80px 50px;
+  gap:6px;padding:6px 10px;background:var(--bg2);border-radius:3px;margin-bottom:4px;
+  align-items:center;font-size:12px;border:1px solid var(--border)}
+.pos-row input,.pos-row select{background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:3px;width:100%}
+.pos-summary{background:var(--bg2);border:1px solid var(--border);border-radius:4px;
+  padding:12px 16px;margin-top:12px}
+.pos-total-row{display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+.pos-total-row:last-child{border-bottom:none;font-weight:500;font-size:13px;padding-top:8px}
+.badge-pnl-up{display:inline-block;background:rgba(0,229,138,.15);color:var(--green);
+  padding:2px 8px;border-radius:3px;font-weight:500}
+.badge-pnl-dn{display:inline-block;background:rgba(255,61,90,.15);color:var(--red);
+  padding:2px 8px;border-radius:3px;font-weight:500}
+
+/* ── P&L BUILDER ── */
+.pnl-row-leg{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.pnl-row-leg select,.pnl-row-leg input{background:var(--bg2);border:1px solid var(--border);
+  color:var(--text);font-family:var(--mono);font-size:11px;padding:4px 7px;border-radius:3px}
+.pnl-row-leg select{min-width:80px}.pnl-row-leg input{width:88px}
+.pnl-result{background:var(--bg2);border-radius:4px;padding:10px 12px;font-size:12px;margin-top:8px;line-height:2}
+.pnl-result .key{color:var(--text2)}.pnl-result .num{font-weight:500;font-family:var(--mono)}
+
+/* ── IV CALC ── */
+.iv-form{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.iv-form label{font-size:10px;color:var(--text2);display:block;margin-bottom:3px}
+.iv-form input,.iv-form select{width:100%;background:var(--bg2);border:1px solid var(--border);
+  color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px;border-radius:3px}
+
+/* ── ALERTS ── */
+.ap{background:var(--bg1);border:1px solid var(--border);border-radius:4px;padding:12px;margin-bottom:16px}
+.ar{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px;color:var(--text2)}
+.ad{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--muted)}
+.ad.trig{background:var(--red);animation:dp 1s infinite}.ad.ok{background:var(--green)}
+.alog{max-height:130px;overflow-y:auto;margin-top:8px;font-size:10px;color:var(--text2)}
+.ali{padding:2px 0;border-bottom:1px solid var(--border)}
+.ali.up{color:var(--green)}.ali.dn{color:var(--red)}.ali.w{color:var(--amber)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1280px){.mg5{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:1000px){.mg5{grid-template-columns:repeat(2,1fr)}.mg4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:768px){
+  :root{--sbw:100%;--tbh:48px}
+  .page{grid-template-columns:1fr}
+  .sb{position:relative;top:auto;height:auto;max-height:210px;overflow-x:auto;overflow-y:hidden;
+    padding:10px 12px;display:flex;gap:12px;flex-direction:row;border-right:none;border-bottom:1px solid var(--border)}
+  .sbs{flex-shrink:0;min-width:155px;margin-bottom:0}
+  .ct{padding:10px}
+  #topbar{padding:0 8px}
+  .brand .ver,.tbhide{display:none}
+  #tp{font-size:16px}.tbs .v{font-size:12px}.tbs{padding:0 7px}
+  .mg5,.mg4{grid-template-columns:repeat(2,1fr)}
+  #cw{height:260px}#cl{height:260px}
+  .btn{font-size:9px;padding:4px 7px}
+  .pos-header,.pos-row{grid-template-columns:1fr 1fr 70px 70px 70px 80px 80px 70px 40px;font-size:10px}
+}
+</style>
+</head>
+<body>
+
+<!-- VOL BANNER -->
+<div id="vol-banner" role="alert">
+  <span id="vbt">⚡ HIGH VOLATILITY — India VIX elevated. Review open positions.</span>
+  <button onclick="this.parentElement.classList.remove('show')">✕</button>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="brand">
+    <div>
+      <div class="logo">OPTIQ</div>
+      <div class="ver">NSE OPTIONS TERMINAL v5</div>
+    </div>
+  </div>
+  <div class="tbs"><div class="l">INDEX</div><div class="v" id="tp">—</div></div>
+  <div class="tbs"><div class="l">CHANGE</div><div class="v" id="tc">—</div></div>
+  <div class="tbs tbhide"><div class="l">HIGH</div><div class="v up" id="th">—</div></div>
+  <div class="tbs tbhide"><div class="l">LOW</div><div class="v dn" id="tl">—</div></div>
+  <div class="tbs"><div class="l">VIX</div><div class="v" id="tv">—</div></div>
+  <div class="tbs tbhide"><div class="l">PREV CLOSE</div><div class="v" id="tpc">—</div></div>
+  <div class="tbs tbhide"><div class="l">DATA SOURCE</div><div class="v" id="toi" style="font-size:10px">—</div></div>
+  <div class="tbr">
+    <!-- Symbol Switcher -->
+    <div class="sym-switch">
+      <button class="sym-btn on" id="btnNIFTY" onclick="switchSymbol('NIFTY')">NIFTY</button>
+      <button class="sym-btn" id="btnBANKNIFTY" onclick="switchSymbol('BANKNIFTY')">BANKNIFTY</button>
+    </div>
+    <div class="dot" id="sdot"></div>
+    <div id="stxt" style="font-size:10px;color:var(--text2);letter-spacing:.06em">INIT</div>
+    <div id="nxt">NEXT —</div>
+    <button class="btn am" id="abtn" onclick="toggleAlerts()">🔔 ALERTS</button>
+    <button class="btn" id="rbtn" onclick="manualRefresh()">⟳ REFRESH</button>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+<aside class="sb">
+  <div class="sbs">
+    <div class="sbt">Parameters</div>
+    <div class="sbc"><label>DTE &nbsp;<span class="val" id="lDTE">7</span></label><input type="range" id="rDTE" min="1" max="60" step="1" value="7"></div>
+    <div class="sbc"><label>σ override &nbsp;<span class="val" id="lSIG">auto</span></label><input type="range" id="rSIG" min="8" max="60" step="0.5" value="16.5"></div>
+    <div class="sbc"><label>Strike range ±<span class="val" id="lRNG">500</span></label><input type="range" id="rRNG" min="100" max="3000" step="100" value="500"></div>
+  </div>
+  <div class="sbs">
+    <div class="sbt">Alert thresholds</div>
+    <div class="sbc"><label>Price ±₹<span class="val" id="lPAL">150</span></label><input type="range" id="rPAL" min="50" max="1000" step="25" value="150"></div>
+    <div class="sbc"><label>VIX &gt;<span class="val" id="lVAL">20</span></label><input type="range" id="rVAL" min="10" max="50" step="1" value="20"></div>
+  </div>
+  <div class="sbs">
+    <div class="sbt">Live Greeks (ATM)</div>
+    <div class="sbr"><span class="l">Delta (Δ)</span><span class="v" id="gD">—</span></div>
+    <div class="sbr"><span class="l">Gamma (Γ)</span><span class="v" id="gG">—</span></div>
+    <div class="sbr"><span class="l">Theta / day</span><span class="v dn" id="gT">—</span></div>
+    <div class="sbr"><span class="l">Vega / 1% IV</span><span class="v up" id="gV">—</span></div>
+    <div class="sbr"><span class="l">Straddle / lot</span><span class="v" id="gS" style="color:var(--amber)">—</span></div>
+  </div>
+  <div class="sbs">
+    <div class="sbt">Market intel</div>
+    <div class="sbr"><span class="l">1σ (7d)</span><span class="v" id="em7">—</span></div>
+    <div class="sbr"><span class="l">Daily 1σ</span><span class="v" id="emd">—</span></div>
+    <div class="sbr"><span class="l">PCR (NSE)</span><span class="v" id="ePCR" style="color:var(--amber)">—</span></div>
+    <div class="sbr"><span class="l">Max pain</span><span class="v" id="eMP" style="color:var(--accent)">—</span></div>
+    <div class="sbr"><span class="l">OI saved</span><span class="v" id="eOIage" style="font-size:10px;color:var(--text2)">—</span></div>
+  </div>
+  <div class="sbs">
+    <div class="sbt">Portfolio P&L</div>
+    <div class="sbr"><span class="l">Unrealised</span><span class="v" id="portPnl">—</span></div>
+    <div class="sbr"><span class="l">Realised</span><span class="v" id="portReal">—</span></div>
+    <div class="sbr"><span class="l">Positions</span><span class="v" id="portCount">0</span></div>
+  </div>
+</aside>
+
+<main class="ct">
+<!-- TABS -->
+<div class="tab-bar">
+  <button class="tbtab on"  onclick="showTab('t1',this)">📈 Dashboard</button>
+  <button class="tbtab"     onclick="showTab('t2',this)">📊 Chain</button>
+  <button class="tbtab"     onclick="showTab('t3',this)">💼 Positions</button>
+  <button class="tbtab"     onclick="showTab('t4',this)">📐 P&L Builder</button>
+  <button class="tbtab"     onclick="showTab('t5',this)">🧮 IV Calc</button>
+  <button class="tbtab"     onclick="showTab('t6',this)">🔔 Alerts</button>
+</div>
+
+<!-- TAB 1: DASHBOARD -->
+<div id="t1" class="tabp on">
+  <div class="sl">Market snapshot — <span id="symLabel">NIFTY 50</span></div>
+  <div class="mg mg5" style="margin-bottom:16px">
+    <div class="mc"><div class="l">SPOT PRICE</div><div class="v" id="mS" style="color:var(--accent)">—</div><div class="s" id="mC">—</div></div>
+    <div class="mc"><div class="l">INDIA VIX</div><div class="v" id="mV" style="color:var(--amber)">—</div><div class="s" id="mDM">Daily ±₹—</div></div>
+    <div class="mc"><div class="l">ATM STRADDLE</div><div class="v" id="mStr" style="color:var(--green)">—</div><div class="s" id="mStrS">7 DTE · lot</div></div>
+    <div class="mc"><div class="l">MAX PAIN</div><div class="v" id="mMP" style="color:var(--accent)">—</div><div class="s">PCR: <span id="mPCR">—</span></div></div>
+    <div class="mc"><div class="l">LAST UPDATE</div><div class="v" id="mT" style="font-size:12px;color:var(--text2)">—</div><div class="s" id="mSrc">—</div></div>
+  </div>
+
+  <div class="sl">30-day price chart</div>
+  <div class="panel">
+    <div class="ph">
+      <span class="pt" id="chartTitle">NIFTY 50 · OHLCV · 1D</span>
+      <span id="ci" style="font-size:10px;color:var(--text2)">Loading…</span>
+    </div>
+    <div id="cw"><div id="cl"><div class="sp"></div><span>FETCHING 30-DAY DATA…</span></div><div id="cc"></div></div>
+  </div>
+
+  <div class="sl">Volatility analysis</div>
+  <div class="mg mg3">
+    <div class="mc"><div class="l">Implied vol (IV)</div><div class="v" id="ivLive" style="color:var(--amber)">—</div><div class="s">India VIX / 100</div></div>
+    <div class="mc"><div class="l">IV premium</div><div class="v" id="ivPrem" style="color:var(--purple)">—</div><div class="s">IV vs est. realised vol</div></div>
+    <div class="mc"><div class="l">Strategy signal</div><div class="v" id="ivSig" style="font-size:13px">—</div><div class="s" id="ivSigS">—</div></div>
+  </div>
+</div>
+
+<!-- TAB 2: CHAIN -->
+<div id="t2" class="tabp">
+  <div class="panel">
+    <div class="ph">
+      <span class="pt" id="chainMeta">Loading…</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="chainSrc">—</span>
+        <span id="chainTime" style="font-size:10px;color:var(--text2)"></span>
+        <button class="expbtn" onclick="exportXLSX()">⬇ Export .xlsx</button>
+      </div>
+    </div>
+    <div class="chain-scroll">
+      <table class="ct-table">
+        <thead><tr>
+          <th class="ce">CE OI</th><th class="ce">CE ΔOI</th><th class="ce">CE Vol</th>
+          <th class="ce">CE IV</th><th class="ce">CE LTP (₹)</th>
+          <th class="c" style="color:var(--accent)">STRIKE</th>
+          <th class="pe">PE LTP (₹)</th><th class="pe">PE IV</th>
+          <th class="pe">PE Vol</th><th class="pe">PE ΔOI</th><th class="pe">PE OI</th>
+          <th style="color:var(--text2);text-align:center">ADD</th>
+        </tr></thead>
+        <tbody id="chainBody"><tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text2)">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: POSITION TRACKER -->
+<div id="t3" class="tabp">
+  <div class="sl">Open positions — live unrealised P&L</div>
+  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <button class="btn gr" onclick="addPosition()">+ Add position</button>
+    <button class="btn" onclick="importFromChain()" title="Import last clicked chain row">⬇ From chain</button>
+    <button class="btn red" onclick="closeAll()">✕ Close all</button>
+    <button class="btn pu" onclick="exportPositions()">⬇ Export P&L</button>
+  </div>
+  <div class="pos-header">
+    <span>Symbol</span><span>Strike · Type</span><span>Action</span><span>Qty</span>
+    <span>Entry ₹</span><span>Current ₹</span><span>Unrealised</span><span>% Return</span><span>Close</span>
+  </div>
+  <div id="posRows"><div style="color:var(--text2);font-size:11px;padding:12px">No positions. Click "+ Add position" or click a strike row in the Chain tab.</div></div>
+  <div class="pos-summary" id="posSummary" style="display:none">
+    <div class="pos-total-row"><span style="color:var(--text2)">Total invested</span><span id="pTotalInv">—</span></div>
+    <div class="pos-total-row"><span style="color:var(--text2)">Unrealised P&L</span><span id="pTotalPnl">—</span></div>
+    <div class="pos-total-row"><span style="color:var(--text2)">Realised P&L</span><span id="pRealPnl">—</span></div>
+    <div class="pos-total-row"><span>Net P&L</span><span id="pNetPnl">—</span></div>
+  </div>
+</div>
+
+<!-- TAB 4: P&L BUILDER -->
+<div id="t4" class="tabp">
+  <div class="sl">Strategy P&L at expiry</div>
+  <div class="panel" style="padding:16px">
+    <div style="margin-bottom:10px;font-size:11px;color:var(--text2)">Build any multi-leg strategy. P&L is computed at expiry across NIFTY spot moves.</div>
+    <div id="legs"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn gr" onclick="addLeg()">+ Add leg</button>
+      <button class="btn red" onclick="clearLegs()">✕ Clear</button>
+      <button class="btn" onclick="calcPnL()">▶ Calculate P&L</button>
+    </div>
+    <div id="pnlResult" style="display:none;margin-top:12px" class="pnl-result"></div>
+  </div>
+  <div class="sl">Quick-load strategies</div>
+  <div class="mg mg3">
+    <div class="mc" style="cursor:pointer;border-color:var(--green)" onclick="loadStrat('straddle')"><div class="l">LONG STRADDLE</div><div class="v" style="font-size:13px;color:var(--green)">Buy ATM CE + PE</div><div class="s">Profits from big move either way</div></div>
+    <div class="mc" style="cursor:pointer" onclick="loadStrat('strangle')"><div class="l">LONG STRANGLE</div><div class="v" style="font-size:13px;color:var(--accent)">OTM CE + OTM PE</div><div class="s">Cheaper, needs larger move</div></div>
+    <div class="mc" style="cursor:pointer" onclick="loadStrat('ic')"><div class="l">IRON CONDOR</div><div class="v" style="font-size:13px;color:var(--amber)">4-leg range strategy</div><div class="s">Collect premium, stay in range</div></div>
+    <div class="mc" style="cursor:pointer" onclick="loadStrat('bull_cs')"><div class="l">BULL CALL SPREAD</div><div class="v" style="font-size:13px;color:var(--green)">Buy ATM + Sell OTM CE</div><div class="s">Bullish, limited risk & reward</div></div>
+    <div class="mc" style="cursor:pointer" onclick="loadStrat('bear_ps')"><div class="l">BEAR PUT SPREAD</div><div class="v" style="font-size:13px;color:var(--red)">Buy ATM + Sell OTM PE</div><div class="s">Bearish, limited risk & reward</div></div>
+    <div class="mc" style="cursor:pointer;border-color:var(--red)" onclick="loadStrat('short_str')"><div class="l">SHORT STRADDLE</div><div class="v" style="font-size:13px;color:var(--red)">Sell ATM CE + PE</div><div class="s">High risk, collect theta</div></div>
+  </div>
+</div>
+
+<!-- TAB 5: IV CALCULATOR -->
+<div id="t5" class="tabp">
+  <div class="sl">Implied vol solver — Newton-Raphson</div>
+  <div class="panel" style="padding:16px">
+    <div class="iv-form">
+      <div><label>Market price (₹)</label><input id="ivP" type="number" value="182" step="0.5"></div>
+      <div><label>Spot S (₹)</label><input id="ivS" type="number" value="23000" step="100"></div>
+      <div><label>Strike K (₹)</label><input id="ivK" type="number" value="23200" step="100"></div>
+      <div><label>DTE</label><input id="ivDTE" type="number" value="7" step="1"></div>
+      <div><label>Rate r (%)</label><input id="ivR" type="number" value="5.25" step="0.25"></div>
+      <div><label>Option type</label><select id="ivType"><option value="call">Call (CE)</option><option value="put">Put (PE)</option></select></div>
+    </div>
+    <button class="btn" onclick="solveIV()">▶ Solve implied vol</button>
+    <div id="ivResult" class="pnl-result" style="display:none;margin-top:12px"></div>
+  </div>
+  <div class="sl">BS fair value + all Greeks</div>
+  <div class="panel" style="padding:16px">
+    <div class="iv-form">
+      <div><label>Spot S (₹)</label><input id="bsS" type="number" value="23000" step="100"></div>
+      <div><label>Strike K (₹)</label><input id="bsK" type="number" value="23000" step="100"></div>
+      <div><label>DTE</label><input id="bsDTE" type="number" value="7" step="1"></div>
+      <div><label>σ (%)</label><input id="bsSIG" type="number" value="18.85" step="0.5"></div>
+      <div><label>Rate r (%)</label><input id="bsR" type="number" value="5.25" step="0.25"></div>
+      <div><label>Div yield q (%)</label><input id="bsQ" type="number" value="1.2" step="0.1"></div>
+    </div>
+    <button class="btn" onclick="calcBS()">▶ Calculate prices + Greeks</button>
+    <div id="bsResult" class="pnl-result" style="display:none;margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- TAB 6: ALERTS -->
+<div id="t6" class="tabp">
+  <div class="sl">Alert monitor</div>
+  <div class="ap">
+    <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="ar"><div class="ad" id="adP"></div><span id="atP">Price alert inactive</span></div>
+      <div class="ar"><div class="ad" id="adV"></div><span id="atV">VIX alert inactive</span></div>
+      <div class="ar"><div class="ad" id="adN"></div><span id="atN">Browser notifications: —</span></div>
+    </div>
+    <div style="font-size:10px;color:var(--text2);margin-bottom:6px">
+      Price baseline: ₹<span id="alBase">—</span> &nbsp;·&nbsp;
+      <button class="btn" style="font-size:9px;padding:2px 8px" onclick="resetBaseline()">Reset baseline</button>
+    </div>
+    <div class="alog" id="alog"><div style="color:var(--muted)">No alerts triggered yet.</div></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   BLACK-SCHOLES ENGINE (dividend-adjusted)
+═══════════════════════════════════════ */
+function ncdf(x){
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+p*x);
+  return 0.5*(1+s*(1-(((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t)*Math.exp(-x*x)));
+}
+function npdf(x){return Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);}
+function bsFull(S,K,T,r,q,sig){
+  if(T<1e-9)return{call:Math.max(S-K,0),put:Math.max(K-S,0),dc:S>=K?1:.5,dp:S>=K?0:-.5,gamma:0,theta:0,vega:0,d1:0,d2:0};
+  const eQT=Math.exp(-q*T),eRT=Math.exp(-r*T),sqT=Math.sqrt(T);
+  const d1=(Math.log(S/K)+(r-q+.5*sig*sig)*T)/(sig*sqT),d2=d1-sig*sqT;
+  const Nd1=ncdf(d1),Nd2=ncdf(d2),nd1=npdf(d1);
+  return{
+    call:S*eQT*Nd1-K*eRT*Nd2,
+    put:K*eRT*ncdf(-d2)-S*eQT*ncdf(-d1),
+    dc:eQT*Nd1,dp:eQT*(Nd1-1),
+    gamma:nd1/(S*sig*sqT),
+    theta:(-(S*eQT*nd1*sig)/(2*sqT)-r*K*eRT*Nd2+q*S*eQT*Nd1)/365,
+    vega:S*eQT*nd1*sqT/100,d1,d2
+  };
+}
+function bs(S,K,T,sig){return bsFull(S,K,T,0.0525,0.012,sig);}
+
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let CUR_SYMBOL = 'NIFTY';
+let LOT_SIZE   = 75;
+let ST = {spot:23000,prev:23000,high:23200,low:22800,change:0,pct:0,vix:16.5,sigma:.165,nOk:false,vOk:false,at:null};
+let nseChain = null;
+let positions = [];        // position tracker
+let realizedPnL = 0;
+let legs = [];             // P&L builder
+let alertsOn = false, alog_ = [], baseSpot = null, chainData = [];
+let lastChainClick = null; // for "Import from chain"
+let rfTimer = null, cdTimer = null, nextAt = null;
+const RFMS = 3 * 60 * 1000;
+
+/* ═══════════════════════════════════════
+   LOCALSTORAGE — PERSIST POSITIONS
+═══════════════════════════════════════ */
+function savePersist(){
+  try{
+    localStorage.setItem('optiq_positions', JSON.stringify(positions));
+    localStorage.setItem('optiq_realized',  JSON.stringify(realizedPnL));
+  }catch(e){}
+}
+function loadPersist(){
+  try{
+    const p=localStorage.getItem('optiq_positions');
+    const r=localStorage.getItem('optiq_realized');
+    if(p) positions=JSON.parse(p);
+    if(r) realizedPnL=parseFloat(r)||0;
+  }catch(e){}
+}
+
+/* ═══════════════════════════════════════
+   API
+═══════════════════════════════════════ */
+const BASE=(()=>{const l=window.location;return l.protocol==='file:'?'http://localhost:3000':l.protocol+'//'+l.host;})();
+async function api(path){
+  let res;
+  try{res=await fetch(BASE+path);}
+  catch(e){throw new Error('Server unreachable — run: node server.js');}
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  return res.json();
+}
+
+/* ═══════════════════════════════════════
+   SYMBOL SWITCHER
+═══════════════════════════════════════ */
+function switchSymbol(sym){
+  CUR_SYMBOL=sym;
+  LOT_SIZE=sym==='BANKNIFTY'?15:75;
+  document.querySelectorAll('.sym-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('btn'+sym).classList.add('on');
+  document.getElementById('symLabel').textContent=sym==='BANKNIFTY'?'BANK NIFTY':'NIFTY 50';
+  document.getElementById('chartTitle').textContent=(sym==='BANKNIFTY'?'BANK NIFTY':'NIFTY 50')+' · OHLCV · 1D';
+  nseChain=null;
+  // Reset chart
+  document.getElementById('cl').style.display='flex';
+  document.getElementById('cl').innerHTML='<div class="sp"></div><span>FETCHING '+sym+' DATA…</span>';
+  document.getElementById('cc').style.display='none';
+  manualRefresh();
+}
+
+/* ═══════════════════════════════════════
+   FETCH MARKET DATA
+═══════════════════════════════════════ */
+async function fetchData(){
+  setStatus('fetching','FETCHING…');
+  document.getElementById('rbtn').disabled=true;
+  try{
+    const d=await api('/api/batch?symbol='+CUR_SYMBOL);
+    if(d.index.ok){
+      const m=d.index.data.meta;
+      ST.spot=m.regularMarketPrice;ST.prev=m.chartPreviousClose||m.regularMarketPrice;
+      ST.high=m.regularMarketDayHigh||m.regularMarketPrice;ST.low=m.regularMarketDayLow||m.regularMarketPrice;
+      ST.change=ST.spot-ST.prev;ST.pct=(ST.change/ST.prev)*100;ST.nOk=true;
+    }else ST.nOk=false;
+    if(d.vix.ok){const v=d.vix.data.meta.regularMarketPrice;ST.vix=(v>=8&&v<=100)?v:16.5;ST.sigma=ST.vix/100;ST.vOk=true;}
+    else ST.vOk=false;
+    ST.at=new Date();
+    if(baseSpot===null)baseSpot=ST.spot;
+    updateUI();checkAlerts();setStatus('live','LIVE');startCdown();
+  }catch(e){
+    setStatus('error',e.message.slice(0,22));
+    console.error(e);updateUI();
+  }finally{document.getElementById('rbtn').disabled=false;}
+}
+
+async function fetchChain(){
+  try{
+    const d=await api('/api/nse-chain?symbol='+CUR_SYMBOL);
+    if(d.ok){
+      nseChain=d;
+      const badge=d.stale?
+        `<span class="stale-badge">DISK CACHE (${d.ageMin}m ago)</span>`:
+        `<span class="nse-badge">NSE LIVE</span>`;
+      document.getElementById('toi').innerHTML=badge;
+      document.getElementById('ePCR').textContent=d.pcr.toFixed(2);
+      document.getElementById('eMP').textContent='₹'+fmtI(d.maxPain);
+      document.getElementById('mMP').textContent='₹'+fmtI(d.maxPain);
+      document.getElementById('mPCR').textContent=d.pcr.toFixed(2);
+      document.getElementById('eOIage').textContent=d.stale?d.ageMin+'m old':'Live';
+      rebuildChain();
+    }
+  }catch(e){console.warn('[Chain]',e.message);}
+}
+
+async function buildChart(){
+  const lEl=document.getElementById('cl'),cEl=document.getElementById('cc');
+  try{
+    const d=await api('/api/history?symbol='+CUR_SYMBOL);
+    if(!d.ok)throw new Error(d.error);
+    const q=d.data.indicators.quote[0],ts=d.data.timestamp;
+    const bars=[];
+    for(let i=0;i<ts.length;i++){
+      if(q.open[i]!=null&&q.close[i]!=null&&q.high[i]!=null&&q.low[i]!=null)
+        bars.push({t:new Date(ts[i]*1000).toISOString().slice(0,10),
+          o:+q.open[i].toFixed(2),h:+q.high[i].toFixed(2),
+          l:+q.low[i].toFixed(2),c:+q.close[i].toFixed(2),v:q.volume[i]||0});
+    }
+    if(!bars.length)throw new Error('No bars');
+    const times=bars.map(b=>b.t),open=bars.map(b=>b.o),high=bars.map(b=>b.h),
+          low=bars.map(b=>b.l),close=bars.map(b=>b.c),vol=bars.map(b=>b.v);
+    Plotly.newPlot('cc',[
+      {type:'candlestick',x:times,open,high,low,close,
+        increasing:{line:{color:'#00e58a',width:1},fillcolor:'rgba(0,229,138,.78)'},
+        decreasing:{line:{color:'#ff3d5a',width:1},fillcolor:'rgba(255,61,90,.78)'},
+        xaxis:'x',yaxis:'y',hoverlabel:{bgcolor:'#0a1a20',bordercolor:'#1a4a5a',font:{color:'#c0d8e0',size:11}}},
+      {type:'bar',x:times,y:vol,marker:{color:close.map((c,i)=>c>=open[i]?'rgba(0,229,138,.32)':'rgba(255,61,90,.32)')},xaxis:'x',yaxis:'y2'},
+    ],{paper_bgcolor:'#060e12',plot_bgcolor:'#060e12',margin:{l:52,r:16,t:10,b:36},showlegend:false,
+      xaxis:{color:'#3a6a4a',gridcolor:'#0a2018',tickfont:{color:'#5a8a6a',size:9},rangeslider:{visible:false},type:'date',tickformat:'%d %b',nticks:12},
+      yaxis:{color:'#3a6a4a',gridcolor:'#0a2018',tickfont:{color:'#5a8a6a',size:10},tickprefix:'₹',domain:[0.22,1],side:'right',tickformat:',.0f'},
+      yaxis2:{color:'#3a6a4a',gridcolor:'rgba(10,40,20,.4)',tickfont:{color:'#4a6a5a',size:9},domain:[0,0.18],tickformat:'.2s'},
+      font:{color:'#5a8a6a'},hoverdistance:14
+    },{responsive:true,displayModeBar:false,scrollZoom:false});
+    lEl.style.display='none';cEl.style.display='block';
+    const ret=((close[close.length-1]/close[0]-1)*100).toFixed(2);
+    document.getElementById('ci').textContent=
+      `30D: ${ret>=0?'+':''}${ret}%  ·  H:₹${Math.max(...high).toLocaleString('en-IN',{maximumFractionDigits:0})}  ·  L:₹${Math.min(...low).toLocaleString('en-IN',{maximumFractionDigits:0})}  ·  ${bars.length} sessions`;
+  }catch(e){
+    console.error('Chart:',e.message);
+    lEl.innerHTML=`<div style="text-align:center"><div style="color:var(--red);margin-bottom:10px">Chart: ${e.message}</div><button class="btn" onclick="retryChart()" style="font-size:11px">⟳ Retry</button></div>`;
+  }
+}
+async function retryChart(){
+  document.getElementById('cl').innerHTML='<div class="sp"></div><span>Retrying…</span>';
+  document.getElementById('cl').style.display='flex';
+  document.getElementById('cc').style.display='none';
+  await buildChart();
+}
+
+/* ═══════════════════════════════════════
+   UI UPDATE
+═══════════════════════════════════════ */
+let prevSpot=null;
+function fmt(n,d=2){return n.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function fmtI(n){return Math.round(n).toLocaleString('en-IN');}
+function effectiveSig(){
+  const sv=+document.getElementById('rSIG').value;
+  return (Math.abs(sv-16.5)<0.1&&ST.vOk)?ST.sigma:sv/100;
+}
+
+function updateUI(){
+  const S=ST.spot,sig=effectiveSig(),isUp=prevSpot===null||S>=prevSpot;
+  prevSpot=S;
+  // topbar
+  const pe=document.getElementById('tp');pe.textContent='₹'+fmt(S);pe.className='v '+(ST.change>=0?'up':'dn');
+  flashBar(isUp);
+  const ce=document.getElementById('tc');ce.textContent=(ST.change>=0?'+':'')+fmt(ST.change)+' ('+(ST.pct>=0?'+':'')+ST.pct.toFixed(2)+'%)';ce.className='v '+(ST.change>=0?'up':'dn');
+  document.getElementById('th').textContent='₹'+fmtI(ST.high);
+  document.getElementById('tl').textContent='₹'+fmtI(ST.low);
+  document.getElementById('tpc').textContent='₹'+fmt(ST.prev);
+  const ve=document.getElementById('tv');ve.textContent=ST.vix.toFixed(2)+'%';ve.className='v '+(ST.vix>20?'dn':ST.vix<13?'up':'');
+  // metrics
+  document.getElementById('mS').textContent='₹'+fmt(S);
+  document.getElementById('mC').textContent=(ST.change>=0?'+':'')+fmt(ST.change)+' ('+ST.pct.toFixed(2)+'%)';
+  document.getElementById('mV').textContent=ST.vix.toFixed(2)+'%';
+  const dm=sig*S/Math.sqrt(252);
+  document.getElementById('mDM').textContent='Daily ±₹'+dm.toFixed(0);
+  const DTE=+document.getElementById('rDTE').value,T=DTE/365,atm=Math.round(S/100)*100;
+  const g=bs(S,atm,T,sig);
+  document.getElementById('mStr').textContent='₹'+fmtI((g.call+g.put)*LOT_SIZE);
+  document.getElementById('mStrS').textContent=DTE+' DTE · lot of '+LOT_SIZE;
+  if(ST.at){
+    document.getElementById('mT').textContent=ST.at.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    document.getElementById('mSrc').textContent=(ST.nOk?'Yahoo live':'Fallback')+' · '+(ST.vOk?'VIX live':'VIX default');
+  }
+  // sidebar greeks
+  document.getElementById('gD').textContent=g.dc.toFixed(4);
+  document.getElementById('gG').textContent=(g.gamma*10000).toFixed(4)+'×10⁻⁴';
+  document.getElementById('gT').textContent='₹'+(g.theta*LOT_SIZE).toFixed(2);
+  document.getElementById('gV').textContent='₹'+(g.vega*LOT_SIZE).toFixed(2);
+  document.getElementById('gS').textContent='₹'+fmtI((g.call+g.put)*LOT_SIZE);
+  document.getElementById('em7').textContent='₹'+(sig*S*Math.sqrt(7/365)).toFixed(0)+' ('+(sig*Math.sqrt(7/365)*100).toFixed(2)+'%)';
+  document.getElementById('emd').textContent='₹'+dm.toFixed(0)+' ('+(dm/S*100).toFixed(2)+'%)';
+  if(!nseChain){document.getElementById('eMP').textContent='₹'+fmtI(atm);document.getElementById('ePCR').textContent='—';}
+  // vol analysis
+  document.getElementById('ivLive').textContent=ST.vix.toFixed(2)+'%';
+  const hvEst=ST.vix*0.78,prem=ST.vix-hvEst;
+  document.getElementById('ivPrem').textContent='+'+prem.toFixed(1)+'%';
+  if(ST.vix/hvEst>1.2){document.getElementById('ivSig').textContent='SELL PREMIUM';document.getElementById('ivSig').style.color='var(--green)';document.getElementById('ivSigS').textContent='IV/HV='+(ST.vix/hvEst).toFixed(2)+'× — iron condor / short straddle';}
+  else{document.getElementById('ivSig').textContent='NEUTRAL';document.getElementById('ivSig').style.color='var(--amber)';document.getElementById('ivSigS').textContent='Wait for IV/HV > 1.2 for clear edge';}
+  // chain timestamp
+  if(ST.at)document.getElementById('chainTime').textContent=ST.at.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'});
+  // update positions with live prices
+  updatePositions();
+  rebuildChain();
+}
+
+function flashBar(isUp){
+  const tb=document.getElementById('topbar');tb.classList.remove('fu','fd');void tb.offsetWidth;
+  tb.classList.add(isUp?'fu':'fd');setTimeout(()=>tb.classList.remove('fu','fd'),750);
+}
+
+/* ═══════════════════════════════════════
+   OPTION CHAIN
+═══════════════════════════════════════ */
+function rebuildChain(){
+  const S=ST.spot,sig=effectiveSig(),DTE=+document.getElementById('rDTE').value,T=DTE/365;
+  const atm=Math.round(S/100)*100,rng=+document.getElementById('rRNG').value;
+  chainData=[];
+  const useNSE=nseChain&&nseChain.strikes&&nseChain.strikes.length>0;
+  document.getElementById('chainSrc').innerHTML=useNSE?(nseChain.stale?
+    `<span class="stale-badge">DISK CACHE ${nseChain.ageMin}m</span>`:
+    `<span class="nse-badge">NSE LIVE OI</span>`):
+    `<span class="bs-badge">BS Theoretical</span>`;
+  document.getElementById('chainMeta').textContent=
+    `${CUR_SYMBOL} · K ${fmtI(atm-rng)}–${fmtI(atm+rng)} · ${DTE} DTE · σ=${(sig*100).toFixed(1)}% · Spot ₹${fmtI(S)}`;
+
+  for(let K=atm-rng;K<=atm+rng;K+=100){
+    const skew=Math.max(0,(atm-K)/atm*100)*0.003;
+    const adjSig=Math.min(0.65,sig+skew);
+    const g=bs(S,K,T,adjSig);
+    let ceOI=0,peOI=0,ceChg=0,peChg=0,ceVol=0,peVol=0,ceLTP=g.call,peLTP=g.put,ceIV=adjSig*100,peIV=adjSig*100;
+    if(useNSE){
+      const row=nseChain.strikes.find(s=>s.strike===K);
+      if(row){ceOI=row.ce_oi;peOI=row.pe_oi;ceChg=row.ce_chgOI;peChg=row.pe_chgOI;ceVol=row.ce_vol;peVol=row.pe_vol;
+        if(row.ce_ltp>0)ceLTP=row.ce_ltp;if(row.pe_ltp>0)peLTP=row.pe_ltp;
+        if(row.ce_iv>0)ceIV=row.ce_iv;if(row.pe_iv>0)peIV=row.pe_iv;
+      }else{const oi=Math.round(Math.exp(-Math.abs(K-atm)/900)*800000);ceOI=oi*0.82|0;peOI=oi*0.88|0;}
+    }else{const oi=Math.round(Math.exp(-Math.abs(K-atm)/900)*800000);ceOI=oi*0.82|0;peOI=oi*0.88|0;}
+    chainData.push({K,ceP:ceLTP,peP:peLTP,ceD:g.dc,peD:Math.abs(g.dp),ceIV,peIV,
+      gamma:g.gamma,theta:g.theta,vega:g.vega,ceOI,peOI,ceChg,peChg,ceVol,peVol,isATM:K===atm});
+  }
+
+  const maxOI=Math.max(...chainData.map(r=>Math.max(r.ceOI,r.peOI)),1);
+  let html='';
+  chainData.forEach(row=>{
+    const cBar=Math.round(row.ceOI/maxOI*46),pBar=Math.round(row.peOI/maxOI*46);
+    const cC=row.ceChg>0?'chg-up':row.ceChg<0?'chg-dn':'';
+    const pC=row.peChg>0?'chg-up':row.peChg<0?'chg-dn':'';
+    html+=`<tr class="${row.isATM?'atm':''}" style="cursor:pointer" onclick="rowClick(${row.K},${row.ceP.toFixed(2)},${row.peP.toFixed(2)})">
+      <td class="ce"><span style="display:inline-block;width:${cBar}px;height:3px;background:#1D9E75;border-radius:2px;vertical-align:middle;margin-right:3px"></span>${row.ceOI>0?(row.ceOI/1000).toFixed(0)+'k':'—'}</td>
+      <td class="ce ${cC}">${row.ceChg!==0?(row.ceChg>0?'+':'')+Math.round(row.ceChg/1000)+'k':'—'}</td>
+      <td class="ce">${row.ceVol>0?(row.ceVol/1000).toFixed(0)+'k':'—'}</td>
+      <td class="ce">${row.ceIV.toFixed(1)}%</td>
+      <td class="ce">${row.ceP.toFixed(2)}</td>
+      <td class="c sk">${row.K.toLocaleString('en-IN')}</td>
+      <td class="pe">${row.peP.toFixed(2)}</td>
+      <td class="pe">${row.peIV.toFixed(1)}%</td>
+      <td class="pe">${row.peVol>0?(row.peVol/1000).toFixed(0)+'k':'—'}</td>
+      <td class="pe ${pC}">${row.peChg!==0?(row.peChg>0?'+':'')+Math.round(row.peChg/1000)+'k':'—'}</td>
+      <td class="pe">${row.peOI>0?(row.peOI/1000).toFixed(0)+'k':'—'}<span style="display:inline-block;width:${pBar}px;height:3px;background:#D85A30;border-radius:2px;vertical-align:middle;margin-left:3px"></span></td>
+      <td class="c"><button class="btn" style="font-size:9px;padding:2px 7px" onclick="event.stopPropagation();quickAdd(${row.K},${row.ceP.toFixed(2)},${row.peP.toFixed(2)})">+</button></td>
+    </tr>`;
+  });
+  document.getElementById('chainBody').innerHTML=html;
+}
+
+function rowClick(K,ceP,peP){lastChainClick={K,ceP,peP,sym:CUR_SYMBOL};}
+
+function quickAdd(K,ceP,peP){
+  lastChainClick={K,ceP,peP,sym:CUR_SYMBOL};
+  addPosition(K,ceP,'call');
+  showTab('t3',document.querySelectorAll('.tbtab')[2]);
+}
+
+/* ═══════════════════════════════════════
+   POSITION TRACKER
+═══════════════════════════════════════ */
+function addPosition(strike,entry,type){
+  positions.push({
+    id: Date.now(),
+    symbol: CUR_SYMBOL,
+    strike: strike || Math.round(ST.spot/100)*100,
+    type:   type   || 'call',
+    action: 'buy',
+    qty:    LOT_SIZE,
+    entry:  entry  || 0,
+    current: entry || 0,
+  });
+  savePersist();
+  renderPositions();
+}
+
+function importFromChain(){
+  if(!lastChainClick){alert('Click a row in the Chain tab first');return;}
+  const {K,ceP,peP}=lastChainClick;
+  addPosition(K,ceP,'call');
+  renderPositions();
+}
+
+function removePosition(id){
+  const pos=positions.find(p=>p.id===id);
+  if(pos&&pos.current&&pos.entry){realizedPnL+=(pos.action==='buy'?1:-1)*(pos.current-pos.entry)*pos.qty;}
+  positions=positions.filter(p=>p.id!==id);
+  savePersist();renderPositions();
+}
+
+function closeAll(){
+  if(!positions.length)return;
+  if(!confirm('Close all positions?'))return;
+  positions.forEach(pos=>{realizedPnL+=(pos.action==='buy'?1:-1)*(pos.current-pos.entry)*pos.qty;});
+  positions=[];savePersist();renderPositions();
+}
+
+function getLivePrice(pos){
+  const row=chainData.find(r=>r.K===pos.strike);
+  if(!row)return pos.current||pos.entry;
+  return pos.type==='call'?row.ceP:row.peP;
+}
+
+function updatePositions(){
+  positions.forEach(pos=>{pos.current=getLivePrice(pos);});
+  renderPositions();
+}
+
+function renderPositions(){
+  const el=document.getElementById('posRows');
+  if(!positions.length){
+    el.innerHTML='<div style="color:var(--text2);font-size:11px;padding:12px">No positions. Click "+ Add position" or click "+" in the Chain tab.</div>';
+    document.getElementById('posSummary').style.display='none';
+    document.getElementById('portPnl').textContent='—';
+    document.getElementById('portReal').textContent='—';
+    document.getElementById('portCount').textContent='0';
+    return;
+  }
+  let totalUnreal=0,totalInv=0;
+  let html=positions.map(pos=>{
+    const live=getLivePrice(pos);
+    pos.current=live;
+    const dir=pos.action==='buy'?1:-1;
+    const unreal=dir*(live-pos.entry)*pos.qty;
+    const pct=pos.entry>0?((live-pos.entry)/pos.entry*100*dir):0;
+    totalUnreal+=unreal;totalInv+=pos.entry*pos.qty;
+    const uc=unreal>=0?'badge-pnl-up':'badge-pnl-dn';
+    return `<div class="pos-row">
+      <div><select onchange="positions.find(p=>p.id===${pos.id}).symbol=this.value;savePersist()">
+        <option value="NIFTY" ${pos.symbol==='NIFTY'?'selected':''}>NIFTY</option>
+        <option value="BANKNIFTY" ${pos.symbol==='BANKNIFTY'?'selected':''}>BANKNIFTY</option>
+      </select></div>
+      <div style="display:flex;gap:4px">
+        <input type="number" value="${pos.strike}" step="100" style="width:70px" onchange="positions.find(p=>p.id===${pos.id}).strike=+this.value;savePersist();renderPositions()">
+        <select onchange="positions.find(p=>p.id===${pos.id}).type=this.value;savePersist();renderPositions()" style="width:55px">
+          <option value="call" ${pos.type==='call'?'selected':''}>CE</option>
+          <option value="put"  ${pos.type==='put' ?'selected':''}>PE</option>
+        </select>
+      </div>
+      <div><select onchange="positions.find(p=>p.id===${pos.id}).action=this.value;savePersist();renderPositions()">
+        <option value="buy"  ${pos.action==='buy' ?'selected':''}>BUY</option>
+        <option value="sell" ${pos.action==='sell'?'selected':''}>SELL</option>
+      </select></div>
+      <div><input type="number" value="${pos.qty}" step="${LOT_SIZE}" onchange="positions.find(p=>p.id===${pos.id}).qty=+this.value;savePersist();renderPositions()"></div>
+      <div><input type="number" value="${pos.entry.toFixed(2)}" step="0.5" onchange="positions.find(p=>p.id===${pos.id}).entry=+this.value;savePersist();renderPositions()"></div>
+      <div style="color:var(--accent);font-weight:500">₹${live.toFixed(2)}</div>
+      <div><span class="${uc}">₹${fmtI(Math.abs(unreal))} ${unreal>=0?'▲':'▼'}</span></div>
+      <div style="color:${pct>=0?'var(--green)':'var(--red)'}">${pct>=0?'+':''}${pct.toFixed(2)}%</div>
+      <div><button class="btn red" style="font-size:9px;padding:2px 7px" onclick="removePosition(${pos.id})">✕</button></div>
+    </div>`;
+  }).join('');
+  el.innerHTML=html;
+  document.getElementById('posSummary').style.display='block';
+  const netPnl=totalUnreal+realizedPnL;
+  const uc2=totalUnreal>=0?'badge-pnl-up':'badge-pnl-dn';
+  const nc=netPnl>=0?'var(--green)':'var(--red)';
+  document.getElementById('pTotalInv').textContent='₹'+fmtI(totalInv);
+  document.getElementById('pTotalPnl').innerHTML=`<span class="${uc2}">₹${fmtI(Math.abs(totalUnreal))} ${totalUnreal>=0?'▲':'▼'}</span>`;
+  document.getElementById('pRealPnl').innerHTML=`<span style="color:${realizedPnL>=0?'var(--green)':'var(--red)'}">₹${fmtI(Math.abs(realizedPnL))} ${realizedPnL>=0?'▲':'▼'}</span>`;
+  document.getElementById('pNetPnl').innerHTML=`<span style="color:${nc};font-size:15px">₹${fmtI(Math.abs(netPnl))} ${netPnl>=0?'▲':'▼'}</span>`;
+  // sidebar
+  document.getElementById('portPnl').innerHTML=`<span style="color:${totalUnreal>=0?'var(--green)':'var(--red)'};font-size:13px">${totalUnreal>=0?'+':''}₹${fmtI(totalUnreal)}</span>`;
+  document.getElementById('portReal').innerHTML=`<span style="color:${realizedPnL>=0?'var(--green)':'var(--red)'};">${realizedPnL>=0?'+':''}₹${fmtI(realizedPnL)}</span>`;
+  document.getElementById('portCount').textContent=positions.length;
+}
+
+function exportPositions(){
+  if(!positions.length){alert('No positions');return;}
+  const hdrs=['Symbol','Strike','Type','Action','Qty','Entry₹','Current₹','Unrealised₹','Return%'];
+  const rows=positions.map(p=>{
+    const live=getLivePrice(p),dir=p.action==='buy'?1:-1,unreal=dir*(live-p.entry)*p.qty;
+    return[p.symbol,p.strike,p.type.toUpperCase(),p.action.toUpperCase(),p.qty,+p.entry.toFixed(2),+live.toFixed(2),+unreal.toFixed(2),+(p.entry>0?((live-p.entry)/p.entry*100*dir):0).toFixed(2)];
+  });
+  const ws=XLSX.utils.aoa_to_sheet([hdrs,...rows]);ws['!cols']=hdrs.map(()=>({wch:12}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Positions');
+  XLSX.writeFile(wb,'OPTIQ_positions_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+
+/* ═══════════════════════════════════════
+   EXCEL CHAIN EXPORT
+═══════════════════════════════════════ */
+function exportXLSX(){
+  if(!chainData.length){alert('No data');return;}
+  const hdrs=['Strike','CE OI','CE ΔOI','CE Vol','CE IV%','CE LTP₹','CE Delta','Gamma','Theta/d','Vega/1%','PE LTP₹','PE IV%','PE Delta','PE OI','PE ΔOI','PE Vol'];
+  const rows=chainData.map(r=>[r.K,r.ceOI,r.ceChg,r.ceVol,+r.ceIV.toFixed(2),+r.ceP.toFixed(2),+r.ceD.toFixed(4),
+    +r.gamma.toFixed(6),+r.theta.toFixed(4),+r.vega.toFixed(4),
+    +r.peP.toFixed(2),+r.peIV.toFixed(2),+r.peD.toFixed(4),r.peOI,r.peChg,r.peVol]);
+  const ws=XLSX.utils.aoa_to_sheet([hdrs,...rows]);ws['!cols']=hdrs.map(()=>({wch:11}));
+  const meta=[['OPTIQ — '+CUR_SYMBOL+' Option Chain'],[''],
+    ['Spot',ST.spot.toFixed(2)],['VIX',ST.vix.toFixed(2)+'%'],['DTE',+document.getElementById('rDTE').value],
+    ['Sigma',(effectiveSig()*100).toFixed(2)+'%'],['Source',nseChain?'NSE Live':'BS Theoretical'],
+    ['Stale',nseChain?.stale?'Yes ('+nseChain.ageMin+'m)':'No'],
+    ['Generated',new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})]];
+  const wm=XLSX.utils.aoa_to_sheet(meta);wm['!cols']=[{wch:12},{wch:24}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Chain');XLSX.utils.book_append_sheet(wb,wm,'Info');
+  XLSX.writeFile(wb,'OPTIQ_'+CUR_SYMBOL+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+
+/* ═══════════════════════════════════════
+   P&L BUILDER
+═══════════════════════════════════════ */
+function addLeg(){
+  const atm=Math.round(ST.spot/100)*100;
+  legs.push({type:'call',action:'buy',strike:atm,premium:0,qty:LOT_SIZE});
+  renderLegs();
+}
+function renderLegs(){
+  const el=document.getElementById('legs');
+  if(!legs.length){el.innerHTML='<div style="color:var(--text2);font-size:11px;margin-bottom:8px">No legs. Click "+ Add leg" or use a quick-load strategy below.</div>';return;}
+  el.innerHTML=legs.map((lg,i)=>`
+    <div class="pnl-row-leg">
+      <select onchange="legs[${i}].action=this.value"><option value="buy" ${lg.action==='buy'?'selected':''}>Buy</option><option value="sell" ${lg.action==='sell'?'selected':''}>Sell</option></select>
+      <select onchange="legs[${i}].type=this.value"><option value="call" ${lg.type==='call'?'selected':''}>Call CE</option><option value="put" ${lg.type==='put'?'selected':''}>Put PE</option></select>
+      <input type="number" value="${lg.strike}" step="100" placeholder="Strike" onchange="legs[${i}].strike=+this.value">
+      <input type="number" value="${lg.premium}" step="1" placeholder="Premium ₹" onchange="legs[${i}].premium=+this.value">
+      <input type="number" value="${lg.qty}" step="${LOT_SIZE}" placeholder="Qty" onchange="legs[${i}].qty=+this.value">
+      <button class="btn red" style="font-size:10px;padding:3px 8px" onclick="legs.splice(${i},1);renderLegs()">✕</button>
+    </div>`).join('');
+}
+function clearLegs(){legs=[];renderLegs();document.getElementById('pnlResult').style.display='none';}
+function calcPnL(){
+  if(!legs.length){alert('Add at least one leg');return;}
+  const moves=[-10,-5,-2,0,2,5,10],S=ST.spot;
+  let html='<div style="font-weight:500;margin-bottom:8px;color:var(--accent)">P&L at expiry by NIFTY move:</div>';
+  html+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px"><tr><td style="color:var(--text2);padding:3px 8px">Move</td>';
+  moves.forEach(m=>html+=`<td style="text-align:right;padding:3px 8px;color:var(--text2)">${m>=0?'+':''}${m}%</td>`);
+  html+='</tr><tr><td style="color:var(--text2);padding:3px 8px">NIFTY</td>';
+  moves.forEach(m=>html+=`<td style="text-align:right;padding:3px 8px">₹${fmtI(S*(1+m/100))}</td>`);
+  html+='</tr><tr><td style="color:var(--text2);padding:3px 8px">Net P&L</td>';
+  moves.forEach(m=>{
+    const Sn=S*(1+m/100);
+    let pnl=0;
+    legs.forEach(lg=>{const pay=lg.type==='call'?Math.max(0,Sn-lg.strike):Math.max(0,lg.strike-Sn);pnl+=(lg.action==='buy'?(pay-lg.premium):(lg.premium-pay))*lg.qty;});
+    const c=pnl>=0?'var(--green)':'var(--red)';
+    html+=`<td style="text-align:right;padding:3px 8px;color:${c};font-weight:500">${pnl>=0?'+':''}₹${fmtI(pnl)}</td>`;
+  });
+  html+='</tr></table></div>';
+  const el=document.getElementById('pnlResult');el.innerHTML=html;el.style.display='block';
+}
+function loadStrat(name){
+  const S=ST.spot,sig=effectiveSig(),atm=Math.round(S/100)*100;
+  const o200=atm+200,o400=atm+400,p200=atm-200,p400=atm-400;
+  const g0=bs(S,atm,7/365,sig),g1=bs(S,o200,7/365,sig),g2=bs(S,p200,7/365,sig),g3=bs(S,o400,7/365,sig),g4=bs(S,p400,7/365,sig);
+  const strats={
+    straddle:[{type:'call',action:'buy',strike:atm,premium:+g0.call.toFixed(2),qty:LOT_SIZE},{type:'put',action:'buy',strike:atm,premium:+g0.put.toFixed(2),qty:LOT_SIZE}],
+    strangle:[{type:'call',action:'buy',strike:o200,premium:+g1.call.toFixed(2),qty:LOT_SIZE},{type:'put',action:'buy',strike:p200,premium:+g2.put.toFixed(2),qty:LOT_SIZE}],
+    ic:[{type:'call',action:'sell',strike:o200,premium:+g1.call.toFixed(2),qty:LOT_SIZE},{type:'call',action:'buy',strike:o400,premium:+g3.call.toFixed(2),qty:LOT_SIZE},{type:'put',action:'sell',strike:p200,premium:+g2.put.toFixed(2),qty:LOT_SIZE},{type:'put',action:'buy',strike:p400,premium:+g4.put.toFixed(2),qty:LOT_SIZE}],
+    bull_cs:[{type:'call',action:'buy',strike:atm,premium:+g0.call.toFixed(2),qty:LOT_SIZE},{type:'call',action:'sell',strike:o200,premium:+g1.call.toFixed(2),qty:LOT_SIZE}],
+    bear_ps:[{type:'put',action:'buy',strike:atm,premium:+g0.put.toFixed(2),qty:LOT_SIZE},{type:'put',action:'sell',strike:p200,premium:+g2.put.toFixed(2),qty:LOT_SIZE}],
+    short_str:[{type:'call',action:'sell',strike:atm,premium:+g0.call.toFixed(2),qty:LOT_SIZE},{type:'put',action:'sell',strike:atm,premium:+g0.put.toFixed(2),qty:LOT_SIZE}],
+  };
+  legs=strats[name]||[];renderLegs();calcPnL();
+  showTab('t4',document.querySelectorAll('.tbtab')[3]);
+}
+
+/* ═══════════════════════════════════════
+   IV CALCULATOR
+═══════════════════════════════════════ */
+function nrSolve(price,S,K,T,r,type){
+  let sig=Math.max(0.05,(price/S)*Math.sqrt(2*Math.PI/T));
+  const steps=[];
+  for(let i=0;i<100;i++){
+    const g=bsFull(S,K,T,r,0,sig);
+    const bsP=type==='call'?g.call:g.put,v=g.vega*100,diff=bsP-price;
+    steps.push({i:i+1,sig,bsP,diff});
+    if(Math.abs(diff)<1e-6)break;if(Math.abs(v)<1e-8)break;
+    sig=Math.max(0.001,sig-diff/v);
+  }
+  return{sig,steps};
+}
+function solveIV(){
+  const price=+document.getElementById('ivP').value,S=+document.getElementById('ivS').value,K=+document.getElementById('ivK').value,DTE=+document.getElementById('ivDTE').value,r=+document.getElementById('ivR').value/100,type=document.getElementById('ivType').value;
+  if(!price||!S||!K||!DTE){alert('Fill all fields');return;}
+  const T=DTE/365,{sig,steps}=nrSolve(price,S,K,T,r,type);
+  const last=steps[steps.length-1],g=bsFull(S,K,T,r,0,sig);
+  const el=document.getElementById('ivResult');el.style.display='block';
+  el.innerHTML=`<span class="key">Implied vol:   </span><span class="num" style="color:var(--amber);font-size:16px">${(sig*100).toFixed(4)}%</span><br>
+<span class="key">Iterations:    </span><span class="num">${steps.length}</span><br>
+<span class="key">BS price:      </span><span class="num">₹${last.bsP.toFixed(4)}</span><br>
+<span class="key">Residual:      </span><span class="num">₹${Math.abs(last.diff).toExponential(3)}</span><br>
+<span class="key">Delta:         </span><span class="num">${(type==='call'?g.dc:g.dp).toFixed(4)}</span><br>
+<span class="key">Gamma:         </span><span class="num">${(g.gamma*10000).toFixed(4)} ×10⁻⁴</span><br>
+<span class="key">Theta/day:     </span><span class="num dn">₹${g.theta.toFixed(4)}/share</span><br>
+<span class="key">Vega/1% IV:    </span><span class="num up">₹${g.vega.toFixed(4)}/share</span>`;
+}
+function calcBS(){
+  const S=+document.getElementById('bsS').value,K=+document.getElementById('bsK').value,DTE=+document.getElementById('bsDTE').value,sig=+document.getElementById('bsSIG').value/100,r=+document.getElementById('bsR').value/100,q=+document.getElementById('bsQ').value/100;
+  if(!S||!K||!DTE||!sig){alert('Fill all fields');return;}
+  const T=DTE/365,g=bsFull(S,K,T,r,q,sig);
+  const el=document.getElementById('bsResult');el.style.display='block';
+  el.innerHTML=`<span class="key">Call price:    </span><span class="num up">₹${g.call.toFixed(2)}</span><br>
+<span class="key">Put price:     </span><span class="num dn">₹${g.put.toFixed(2)}</span><br>
+<span class="key">Straddle/lot:  </span><span class="num" style="color:var(--amber)">₹${fmtI((g.call+g.put)*LOT_SIZE)}</span><br>
+<span class="key">d1 / d2:       </span><span class="num">${g.d1.toFixed(4)} / ${g.d2.toFixed(4)}</span><br>
+<span class="key">Delta C / P:   </span><span class="num">${g.dc.toFixed(4)} / ${g.dp.toFixed(4)}</span><br>
+<span class="key">Gamma:         </span><span class="num">${(g.gamma*10000).toFixed(4)} ×10⁻⁴</span><br>
+<span class="key">Theta/lot/day: </span><span class="num dn">₹${(g.theta*LOT_SIZE).toFixed(2)}</span><br>
+<span class="key">Vega/lot/1%:   </span><span class="num up">₹${(g.vega*LOT_SIZE).toFixed(2)}</span>`;
+}
+
+/* ═══════════════════════════════════════
+   ALERTS
+═══════════════════════════════════════ */
+function toggleAlerts(){
+  alertsOn=!alertsOn;const btn=document.getElementById('abtn');btn.classList.toggle('on',alertsOn);btn.textContent=alertsOn?'🔔 ON':'🔔 ALERTS';
+  if(alertsOn&&'Notification' in window)Notification.requestPermission().then(p=>{
+    const nd=document.getElementById('adN'),nt=document.getElementById('atN');
+    nd.className='ad '+(p==='granted'?'ok':'');nt.textContent='Notifications: '+(p==='granted'?'enabled':'blocked');
+  });
+}
+function resetBaseline(){baseSpot=ST.spot;document.getElementById('alBase').textContent=fmt(ST.spot);logAlert('Baseline reset to ₹'+fmt(ST.spot),'');}
+const _ns={};
+function notify(title,body,k){if(_ns[k]&&Date.now()-_ns[k]<60000)return;_ns[k]=Date.now();if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(title,{body});}
+function checkAlerts(){
+  if(!alertsOn||baseSpot===null)return;
+  const pThr=+document.getElementById('rPAL').value,vThr=+document.getElementById('rVAL').value;
+  const mv=Math.abs(ST.spot-baseSpot),up=ST.spot>baseSpot;
+  document.getElementById('alBase').textContent=fmt(baseSpot);
+  const adP=document.getElementById('adP'),atP=document.getElementById('atP'),adV=document.getElementById('adV'),atV=document.getElementById('atV');
+  if(mv>pThr){adP.className='ad trig';atP.textContent=`PRICE ALERT: ₹${mv.toFixed(0)} move ${up?'▲':'▼'}`;notify(`${CUR_SYMBOL} ${up?'UP':'DOWN'} ₹${mv.toFixed(0)}`,'Now ₹'+fmt(ST.spot),'p');logAlert(`Price ±₹${mv.toFixed(0)} (${up?'▲':'▼'}) · ₹${fmt(ST.spot)}`,up?'up':'dn');flashBar(up);}
+  else{adP.className='ad ok';atP.textContent=`Price alert ±₹${pThr} · move: ₹${mv.toFixed(0)}`;}
+  const vb=document.getElementById('vol-banner');
+  if(ST.vix>vThr){adV.className='ad trig';atV.textContent=`VIX ALERT: ${ST.vix.toFixed(2)}% > ${vThr}%`;document.getElementById('vbt').textContent=`⚡ HIGH VOLATILITY — India VIX ${ST.vix.toFixed(2)}%. Elevated risk. Review all open positions.`;vb.classList.add('show');notify('HIGH VIX WARNING',`VIX: ${ST.vix.toFixed(2)}%`,'v');logAlert(`VIX ${ST.vix.toFixed(2)}% > ${vThr}% threshold`,'w');}
+  else{adV.className='ad ok';atV.textContent=`VIX: ${ST.vix.toFixed(2)}% (threshold: ${vThr}%)`;vb.classList.remove('show');}
+}
+function logAlert(msg,cls){
+  alog_.unshift({msg,cls,t:new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})});
+  if(alog_.length>60)alog_.pop();
+  document.getElementById('alog').innerHTML=alog_.map(a=>`<div class="ali ${a.cls}">${a.t} — ${a.msg}</div>`).join('');
+}
+
+/* ═══════════════════════════════════════
+   STATUS + REFRESH
+═══════════════════════════════════════ */
+function setStatus(s,m){document.getElementById('sdot').className='dot '+s;document.getElementById('stxt').textContent=m;}
+function startCdown(){
+  if(cdTimer)clearInterval(cdTimer);nextAt=Date.now()+RFMS;
+  cdTimer=setInterval(()=>{const rem=Math.max(0,nextAt-Date.now()),m=Math.floor(rem/60000),s=Math.floor((rem%60000)/1000);document.getElementById('nxt').textContent='NEXT '+m+':'+s.toString().padStart(2,'0');},1000);
+}
+async function manualRefresh(){
+  if(rfTimer)clearInterval(rfTimer);
+  await Promise.allSettled([fetchData(),fetchChain()]);
+  buildChart();
+  rfTimer=setInterval(doRefresh,RFMS);
+}
+async function doRefresh(){await fetchData();await fetchChain();}
+
+/* ═══════════════════════════════════════
+   SLIDERS
+═══════════════════════════════════════ */
+function syncSliders(){
+  document.getElementById('lDTE').textContent=+document.getElementById('rDTE').value;
+  const sv=+document.getElementById('rSIG').value;document.getElementById('lSIG').textContent=Math.abs(sv-16.5)<0.1&&ST.vOk?'auto':sv.toFixed(1)+'%';
+  document.getElementById('lRNG').textContent=+document.getElementById('rRNG').value;
+  document.getElementById('lPAL').textContent=+document.getElementById('rPAL').value;
+  document.getElementById('lVAL').textContent=+document.getElementById('rVAL').value;
+  rebuildChain();updateUI();
+}
+['rDTE','rSIG','rRNG','rPAL','rVAL'].forEach(id=>document.getElementById(id).addEventListener('input',syncSliders));
+
+/* ═══════════════════════════════════════
+   TABS
+═══════════════════════════════════════ */
+function showTab(id,btn){
+  document.querySelectorAll('.tabp').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tbtab').forEach(t=>t.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  if(btn)btn.classList.add('on');
+}
+
+/* ═══════════════════════════════════════
+   BOOT
+═══════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',async()=>{
+  loadPersist();
+  syncSliders();renderLegs();renderPositions();updateUI();rebuildChain();
+  await Promise.allSettled([fetchData(),fetchChain()]);
+  buildChart();
+  rfTimer=setInterval(doRefresh,RFMS);
+  setInterval(fetchChain,90000);
+});
+</script>
+</body>
+</html>
