@@ -602,10 +602,10 @@ async function buildChart(){
         decreasing:{line:{color:'#ff3d5a',width:1},fillcolor:'rgba(255,61,90,.78)'},
         xaxis:'x',yaxis:'y',hoverlabel:{bgcolor:'#0a1a20',bordercolor:'#1a4a5a',font:{color:'#c0d8e0',size:11}}},
       {type:'bar',x:times,y:vol,marker:{color:close.map((c,i)=>c>=open[i]?'rgba(0,229,138,.32)':'rgba(255,61,90,.32)')},xaxis:'x',yaxis:'y2'},
-    ],{paper_bgcolor:'#060e12',plot_bgcolor:'#060e12',margin:{l:52,r:16,t:10,b:36},showlegend:false,
+    ],{paper_bgcolor:'#060e12',plot_bgcolor:'#060e12',margin:{l:82,r:12,t:10,b:36},showlegend:false,
       xaxis:{color:'#3a6a4a',gridcolor:'#0a2018',tickfont:{color:'#5a8a6a',size:9},rangeslider:{visible:false},type:'date',tickformat:'%d %b',nticks:12},
-      yaxis:{color:'#3a6a4a',gridcolor:'#0a2018',tickfont:{color:'#5a8a6a',size:10},tickprefix:'₹',domain:[0.22,1],side:'right',tickformat:',.0f'},
-      yaxis2:{color:'#3a6a4a',gridcolor:'rgba(10,40,20,.4)',tickfont:{color:'#4a6a5a',size:9},domain:[0,0.18],tickformat:'.2s'},
+      yaxis:{color:'#3a6a4a',gridcolor:'#0a2018',tickfont:{color:'#5a8a6a',size:10},tickprefix:'₹',domain:[0.22,1],side:'left',tickformat:',.0f',automargin:true},
+      yaxis2:{color:'#3a6a4a',gridcolor:'rgba(10,40,20,.4)',tickfont:{color:'#4a6a5a',size:9},domain:[0,0.18],tickformat:'.2s',side:'left',automargin:true},
       font:{color:'#5a8a6a'},hoverdistance:14
     },{responsive:true,displayModeBar:false,scrollZoom:false});
     lEl.style.display='none';cEl.style.display='block';
