@@ -21,7 +21,11 @@ Real-time options terminal for NIFTY & BANKNIFTY built with pure Node.js.
 node server.js
 # Open http://localhost:3000
 ```
+# OPTIQ — NSE Options Terminal
 
+🔴 LIVE DEMO: https://web-production-e3f02.up.railway.app
+
+Real-time NIFTY & BANKNIFTY options terminal...
 No npm install needed. Zero external dependencies.
 
 ## Deploy to Railway (free)
